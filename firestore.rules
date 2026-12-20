@@ -1,0 +1,991 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Admin & RBAC privileges enforced strictly via server-signed Firebase Custom Claims
+    function adminRole() {
+      return !isSignedIn() ? 'MEMBER' : (
+        ('adminRole' in request.auth.token && request.auth.token.adminRole is string)
+          ? request.auth.token.adminRole
+          : ((('admin' in request.auth.token && request.auth.token.admin == true) ||
+              ('role' in request.auth.token && request.auth.token.role == 'admin')) ? 'ADMIN' : 'MEMBER')
+      );
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() &&
+        adminRole() == 'SUPER_ADMIN' &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'mohammad1212445@gmail.com';
+    }
+
+    function isOperationalAdmin() {
+      return isSuperAdmin() || (isSignedIn() && adminRole() == 'ADMIN');
+    }
+
+    function isModerator() {
+      return isOperationalAdmin() || (isSignedIn() && adminRole() == 'MODERATOR');
+    }
+
+    function isAnalyst() {
+      return isOperationalAdmin() || (isSignedIn() && adminRole() == 'ANALYST');
+    }
+
+    function isAnyAdminRole() {
+      return isOperationalAdmin() || isModerator() || isAnalyst();
+    }
+
+    function isAdmin() {
+      return isOperationalAdmin();
+    }
+
+    // Validates every list element up to the collection's schema limit using compact 5-element ladder
+    // (.matches() is type-safe for strings in Rules CEL and rejects non-strings as false/denied)
+    function f5(a, i0, i1, i2, i3, i4, p) {
+      return a[i0].matches(p) &&
+        a[i1].matches(p) &&
+        a[i2].matches(p) &&
+        a[i3].matches(p) &&
+        a[i4].matches(p);
+    }
+
+    function t4(a, n, i0, i1, i2, i3, p) {
+      return n >= i3
+        ? (a[i0].matches(p) && a[i1].matches(p) && a[i2].matches(p) && (n == i3 || a[i3].matches(p)))
+        : (a[i0].matches(p) && (n == i1 || a[i1].matches(p)));
+    }
+
+    function chk10(a, n, p) {
+      return n == 0 || (
+        n < 5 ? t4(a, n, 0, 1, 2, 3, p) : f5(a, 0, 1, 2, 3, 4, p) && (n == 5 || (
+          n == 10 ? f5(a, 5, 6, 7, 8, 9, p) : t4(a, n, 5, 6, 7, 8, p)
+        ))
+      );
+    }
+
+    function isBoundedList10(arr, p) {
+      return arr is list && arr.size() <= 10 && chk10(arr, arr.size(), p);
+    }
+
+    function chk15(a, n, p) {
+      return n == 0 || (
+        n < 5 ? t4(a, n, 0, 1, 2, 3, p) : f5(a, 0, 1, 2, 3, 4, p) && (n == 5 || (
+          n < 10 ? t4(a, n, 5, 6, 7, 8, p) : f5(a, 5, 6, 7, 8, 9, p) && (n == 10 || (
+            n == 15 ? f5(a, 10, 11, 12, 13, 14, p) : t4(a, n, 10, 11, 12, 13, p)
+          ))
+        ))
+      );
+    }
+
+    function isBoundedList15(arr, p) {
+      return arr is list && arr.size() <= 15 && chk15(arr, arr.size(), p);
+    }
+
+    function chk20(a, n, p) {
+      return n == 0 || (
+        n <= 10
+          ? (n < 5 ? t4(a, n, 0, 1, 2, 3, p) : f5(a, 0, 1, 2, 3, 4, p) && (n == 5 || (n == 10 ? f5(a, 5, 6, 7, 8, 9, p) : t4(a, n, 5, 6, 7, 8, p))))
+          : (f5(a, 0, 1, 2, 3, 4, p) && f5(a, 5, 6, 7, 8, 9, p) && (n < 15 ? t4(a, n, 10, 11, 12, 13, p) : f5(a, 10, 11, 12, 13, 14, p) && (n == 15 || (n == 20 ? f5(a, 15, 16, 17, 18, 19, p) : t4(a, n, 15, 16, 17, 18, p)))))
+      );
+    }
+
+    function isBoundedList20(arr, p) {
+      return arr is list && arr.size() <= 20 && chk20(arr, arr.size(), p);
+    }
+
+    function chk30(a, n, p) {
+      return n == 0 || (
+        n <= 15
+          ? (n <= 5 ? (n == 5 ? f5(a, 0, 1, 2, 3, 4, p) : t4(a, n, 0, 1, 2, 3, p))
+            : (f5(a, 0, 1, 2, 3, 4, p) && (n <= 10 ? (n == 10 ? f5(a, 5, 6, 7, 8, 9, p) : t4(a, n, 5, 6, 7, 8, p))
+              : (f5(a, 5, 6, 7, 8, 9, p) && (n == 15 ? f5(a, 10, 11, 12, 13, 14, p) : t4(a, n, 10, 11, 12, 13, p))))))
+          : (f5(a, 0, 1, 2, 3, 4, p) && f5(a, 5, 6, 7, 8, 9, p) && f5(a, 10, 11, 12, 13, 14, p) && (
+            n <= 25
+              ? (n < 20 ? t4(a, n, 15, 16, 17, 18, p) : f5(a, 15, 16, 17, 18, 19, p) && (n == 20 || (n == 25 ? f5(a, 20, 21, 22, 23, 24, p) : t4(a, n, 20, 21, 22, 23, p))))
+              : (f5(a, 15, 16, 17, 18, 19, p) && f5(a, 20, 21, 22, 23, 24, p) && (n == 30 ? f5(a, 25, 26, 27, 28, 29, p) : t4(a, n, 25, 26, 27, 28, p)))
+          ))
+      );
+    }
+
+    function isBoundedList30(arr, p) {
+      return arr is list && arr.size() <= 30 && chk30(arr, arr.size(), p);
+    }
+
+    function chk40(a, n, p) {
+      return n == 0 || (
+        n <= 20
+          ? (n <= 10
+            ? (n < 5 ? t4(a, n, 0, 1, 2, 3, p) : f5(a, 0, 1, 2, 3, 4, p) && (n == 5 || (n == 10 ? f5(a, 5, 6, 7, 8, 9, p) : t4(a, n, 5, 6, 7, 8, p))))
+            : (f5(a, 0, 1, 2, 3, 4, p) && f5(a, 5, 6, 7, 8, 9, p) && (n < 15 ? t4(a, n, 10, 11, 12, 13, p) : f5(a, 10, 11, 12, 13, 14, p) && (n == 15 || (n == 20 ? f5(a, 15, 16, 17, 18, 19, p) : t4(a, n, 15, 16, 17, 18, p))))))
+          : (f5(a, 0, 1, 2, 3, 4, p) && f5(a, 5, 6, 7, 8, 9, p) && f5(a, 10, 11, 12, 13, 14, p) && f5(a, 15, 16, 17, 18, 19, p) && (
+            n <= 30
+              ? (n < 25 ? t4(a, n, 20, 21, 22, 23, p) : f5(a, 20, 21, 22, 23, 24, p) && (n == 25 || (n == 30 ? f5(a, 25, 26, 27, 28, 29, p) : t4(a, n, 25, 26, 27, 28, p))))
+              : (f5(a, 20, 21, 22, 23, 24, p) && f5(a, 25, 26, 27, 28, 29, p) && (n < 35 ? t4(a, n, 30, 31, 32, 33, p) : f5(a, 30, 31, 32, 33, 34, p) && (n == 35 || (n == 40 ? f5(a, 35, 36, 37, 38, 39, p) : t4(a, n, 35, 36, 37, 38, p)))))
+          ))
+      );
+    }
+
+    function isBoundedList40(arr, p) {
+      return arr is list && arr.size() <= 40 && chk40(arr, arr.size(), p);
+    }
+
+    // --- VALIDATION HELPERS ---
+
+    function isValidUserCore(d) {
+      return d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128 &&
+        d.email is string && d.email.size() >= 3 && d.email.size() <= 160 &&
+        d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60 &&
+        (!('photoUrl' in d) || (d.photoUrl is string && d.photoUrl.size() <= 500)) &&
+        (!('coverUrl' in d) || (d.coverUrl is string && d.coverUrl.size() <= 500)) &&
+        (!('age' in d) || (d.age is int && d.age >= 12 && d.age <= 100)) &&
+        (!('heightCm' in d) || (d.heightCm is number && d.heightCm >= 110 && d.heightCm <= 240)) &&
+        (!('weightKg' in d) || (d.weightKg is number && d.weightKg >= 30 && d.weightKg <= 300)) &&
+        (!('gender' in d) || d.gender in ['MALE', 'FEMALE', 'UNSPECIFIED']) &&
+        d.nutritionGoal in ['LOSE_WEIGHT', 'MAINTAIN', 'GAIN_MUSCLE', 'EAT_HEALTHY'] &&
+        (!('detailedGoal' in d) || (d.detailedGoal is string && d.detailedGoal.size() <= 40)) &&
+        d.activityLevel in ['SEDENTARY', 'LIGHT', 'MODERATE', 'ACTIVE', 'ATHLETE'] &&
+        d.dailyCalorieTarget is int && d.dailyCalorieTarget >= 800 && d.dailyCalorieTarget <= 6000 &&
+        (!('dailyProteinTarget' in d) || (d.dailyProteinTarget is int && d.dailyProteinTarget >= 20 && d.dailyProteinTarget <= 400)) &&
+        (!('dailyCarbsTarget' in d) || (d.dailyCarbsTarget is int && d.dailyCarbsTarget >= 20 && d.dailyCarbsTarget <= 800)) &&
+        (!('dailyFatTarget' in d) || (d.dailyFatTarget is int && d.dailyFatTarget >= 15 && d.dailyFatTarget <= 250)) &&
+        (!('dailyFiberTargetG' in d) || (d.dailyFiberTargetG is int && d.dailyFiberTargetG >= 15 && d.dailyFiberTargetG <= 80)) &&
+        (!('dailyWaterTargetCups' in d) || (d.dailyWaterTargetCups is int && d.dailyWaterTargetCups >= 4 && d.dailyWaterTargetCups <= 20)) &&
+        (!('dietaryStyle' in d) || (d.dietaryStyle is string && d.dietaryStyle.size() <= 40)) &&
+        (!('notificationsEnabled' in d) || d.notificationsEnabled is bool) &&
+        (!('waterRemindersEnabled' in d) || d.waterRemindersEnabled is bool) &&
+        (!('mealRemindersEnabled' in d) || d.mealRemindersEnabled is bool) &&
+        (!('allowHealthDataInAi' in d) || d.allowHealthDataInAi is bool) &&
+        (!('onboardingCompleted' in d) || d.onboardingCompleted is bool) &&
+        (!('onboardingStatus' in d) || d.onboardingStatus in ['not_started', 'in_progress', 'completed']) &&
+        (!('accountStatus' in d) || d.accountStatus in ['ACTIVE', 'SUSPENDED', 'BANNED']) &&
+        (!('banReason' in d) || (d.banReason is string && d.banReason.size() <= 300)) &&
+        (!('suspendedUntil' in d) || d.suspendedUntil == null || d.suspendedUntil is timestamp) &&
+        (!('adminRole' in d) || d.adminRole in ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'ANALYST', 'MEMBER']) &&
+        d.subscriptionStatus in ['FREE', 'ACTIVE', 'EXPIRED', 'CANCELLED'] &&
+        d.subscriptionPlan in ['NONE', 'MONTHLY', 'YEARLY'] &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidUserLists(d) {
+      return (!('allergies' in d) || isBoundedList20(d.allergies, '^[\\s\\S]{1,60}$')) &&
+        (!('healthConditions' in d) || isBoundedList20(d.healthConditions, '^[\\s\\S]{1,60}$')) &&
+        (!('favoriteFoods' in d) || isBoundedList30(d.favoriteFoods, '^[\\s\\S]{1,60}$')) &&
+        (!('avoidedFoods' in d) || isBoundedList30(d.avoidedFoods, '^[\\s\\S]{1,60}$')) &&
+        (!('preferredCuisines' in d) || isBoundedList20(d.preferredCuisines, '^[\\s\\S]{1,60}$'));
+    }
+
+    function isValidUpdatedUserLists(d, prev) {
+      return (!('allergies' in d) || ('allergies' in prev && d.allergies == prev.allergies) || isBoundedList20(d.allergies, '^[\\s\\S]{1,60}$')) &&
+        (!('healthConditions' in d) || ('healthConditions' in prev && d.healthConditions == prev.healthConditions) || isBoundedList20(d.healthConditions, '^[\\s\\S]{1,60}$')) &&
+        (!('favoriteFoods' in d) || ('favoriteFoods' in prev && d.favoriteFoods == prev.favoriteFoods) || isBoundedList30(d.favoriteFoods, '^[\\s\\S]{1,60}$')) &&
+        (!('avoidedFoods' in d) || ('avoidedFoods' in prev && d.avoidedFoods == prev.avoidedFoods) || isBoundedList30(d.avoidedFoods, '^[\\s\\S]{1,60}$')) &&
+        (!('preferredCuisines' in d) || ('preferredCuisines' in prev && d.preferredCuisines == prev.preferredCuisines) || isBoundedList20(d.preferredCuisines, '^[\\s\\S]{1,60}$'));
+    }
+
+    function isValidUpdatedUserCore(d, prev) {
+      return d.updatedAt is timestamp && d.updatedAt <= request.time && (
+        d.diff(prev).affectedKeys().hasOnly(['allergies', 'healthConditions', 'favoriteFoods', 'avoidedFoods', 'preferredCuisines', 'updatedAt']) ||
+        isValidUserCore(d)
+      );
+    }
+
+    function isValidPublicProfile(data) {
+      let d = data;
+      return d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128 &&
+        d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60 &&
+        (!('bio' in d) || (d.bio is string && d.bio.size() <= 240)) &&
+        (!('avatarUrl' in d) || (d.avatarUrl is string && d.avatarUrl.size() <= 500)) &&
+        (!('coverUrl' in d) || (d.coverUrl is string && d.coverUrl.size() <= 500)) &&
+        d.subscriptionTier in ['FREE', 'MONTHLY', 'YEARLY'] &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidMeal(data, uid) {
+      let d = data;
+      return d.userId == uid &&
+        d.dateKey is string && d.dateKey.size() == 10 &&
+        d.mealType in ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'] &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 120 &&
+        d.servingSize is string && d.servingSize.size() >= 1 && d.servingSize.size() <= 80 &&
+        d.calories is int && d.calories >= 0 && d.calories <= 5000 &&
+        d.proteinG is number && d.proteinG >= 0 && d.proteinG <= 500 &&
+        d.carbsG is number && d.carbsG >= 0 && d.carbsG <= 800 &&
+        d.fatG is number && d.fatG >= 0 && d.fatG <= 300 &&
+        (!('fiberG' in d) || (d.fiberG is number && d.fiberG >= 0 && d.fiberG <= 150)) &&
+        d.source in ['MANUAL', 'SCANNER_FOOD', 'SCANNER_LABEL', 'SHIFO'] &&
+        (!('confidencePercent' in d) || (d.confidencePercent is int && d.confidencePercent >= 0 && d.confidencePercent <= 100)) &&
+        (!('ingredients' in d) || isBoundedList30(d.ingredients, '^[\\s\\S]{1,80}$')) &&
+        (!('allergenWarnings' in d) || isBoundedList20(d.allergenWarnings, '^[\\s\\S]{1,80}$')) &&
+        (!('notes' in d) || (d.notes is string && d.notes.size() <= 500)) &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidDailyLog(data, uid, dateKey) {
+      let d = data;
+      return d.userId == uid &&
+        d.dateKey == dateKey && dateKey.size() == 10 &&
+        d.waterCups is int && d.waterCups >= 0 && d.waterCups <= 30 &&
+        d.activeMinutes is int && d.activeMinutes >= 0 && d.activeMinutes <= 1440 &&
+        (!('weightKg' in d) || (d.weightKg is number && d.weightKg >= 20 && d.weightKg <= 400)) &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidSavedRecipe(data, uid) {
+      let d = data;
+      return d.userId == uid &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 120 &&
+        (!('cuisine' in d) || (d.cuisine is string && d.cuisine.size() <= 50)) &&
+        d.calories is int && d.calories >= 0 && d.calories <= 4000 &&
+        (!('proteinG' in d) || (d.proteinG is number && d.proteinG >= 0 && d.proteinG <= 300)) &&
+        (!('carbsG' in d) || (d.carbsG is number && d.carbsG >= 0 && d.carbsG <= 500)) &&
+        (!('fatG' in d) || (d.fatG is number && d.fatG >= 0 && d.fatG <= 200)) &&
+        (!('fiberG' in d) || (d.fiberG is number && d.fiberG >= 0 && d.fiberG <= 150)) &&
+        (!('prepMinutes' in d) || (d.prepMinutes is int && d.prepMinutes >= 0 && d.prepMinutes <= 600)) &&
+        isBoundedList40(d.ingredients, '^[\\s\\S]{1,120}$') &&
+        isBoundedList30(d.steps, '^[\\s\\S]{1,300}$') &&
+        (!('tags' in d) || isBoundedList15(d.tags, '^[\\s\\S]{1,40}$')) &&
+        (!('source' in d) || (d.source is string && d.source.size() <= 40)) &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidShifoMessage(data, uid) {
+      return data.userId == uid &&
+        data.role in ['user', 'model'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 8000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidNotification(data, uid) {
+      let d = data;
+      return d.userId == uid &&
+        d.type in ['WATER', 'MEAL', 'LIKE', 'COMMENT', 'FOLLOW', 'SUBSCRIPTION', 'SYSTEM'] &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 120 &&
+        d.body is string && d.body.size() >= 1 && d.body.size() <= 300 &&
+        d.readFlag is bool &&
+        (!('actorId' in d) || (d.actorId is string && d.actorId.size() <= 128)) &&
+        d.createdAt is timestamp && d.createdAt <= request.time;
+    }
+
+    function isValidCommunityPost(data) {
+      let d = data;
+      return d.authorId is string && d.authorId.size() >= 1 && d.authorId.size() <= 128 &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 60 &&
+        (!('authorAvatarUrl' in d) || (d.authorAvatarUrl is string && d.authorAvatarUrl.size() <= 500)) &&
+        d.content is string && d.content.size() >= 1 && d.content.size() <= 1500 &&
+        (!('imageUrl' in d) || (d.imageUrl is string && d.imageUrl.size() <= 500)) &&
+        (!('mealCalories' in d) || (d.mealCalories is int && d.mealCalories >= 0 && d.mealCalories <= 5000)) &&
+        (!('tags' in d) || isBoundedList10(d.tags, '^[\\s\\S]{1,40}$')) &&
+        (!('lastCommentId' in d) || isValidId(d.lastCommentId)) &&
+        (!('lastRepostId' in d) || isValidId(d.lastRepostId)) &&
+        (!('repostOfPostId' in d) || isValidId(d.repostOfPostId)) &&
+        (!('repostOriginalAuthorId' in d) || isValidId(d.repostOriginalAuthorId)) &&
+        (!('repostOriginalAuthorName' in d) || (d.repostOriginalAuthorName is string && d.repostOriginalAuthorName.size() <= 60)) &&
+        (!('repostsCount' in d) || (d.repostsCount is int && d.repostsCount >= 0)) &&
+        d.likesCount is int && d.likesCount >= 0 &&
+        d.commentsCount is int && d.commentsCount >= 0 &&
+        d.hidden is bool &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidComment(data, postId) {
+      return data.postId == postId &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+        (!('authorAvatarUrl' in data) || (data.authorAvatarUrl is string && data.authorAvatarUrl.size() <= 500)) &&
+        (!('parentCommentId' in data) || isValidId(data.parentCommentId)) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 600 &&
+        data.hidden is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function reportTargetExists(data) {
+      return (data.targetType == 'POST' &&
+          isValidId(data.targetId) &&
+          exists(/databases/$(database)/documents/communityPosts/$(data.targetId))) ||
+        (data.targetType == 'USER' &&
+          isValidId(data.targetId) &&
+          data.targetId != request.auth.uid &&
+          exists(/databases/$(database)/documents/publicProfiles/$(data.targetId))) ||
+        (data.targetType == 'COMMENT' &&
+          isValidId(data.targetId) &&
+          'postId' in data && isValidId(data.postId) &&
+          exists(/databases/$(database)/documents/communityPosts/$(data.postId)/comments/$(data.targetId)));
+    }
+
+    function isValidReport(data) {
+      return data.reporterId is string && data.reporterId == request.auth.uid &&
+        data.targetType in ['POST', 'COMMENT', 'USER'] &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        (!('postId' in data) || (data.postId is string && data.postId.size() <= 128)) &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 400 &&
+        data.status in ['OPEN', 'RESOLVED', 'DISMISSED'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTIONS ---
+
+    // Deprecated legacy admin markers locked completely (Custom Claims are authoritative)
+    match /admins/{userId} {
+      allow read, write: if false;
+    }
+
+    function isValidAdminUserSummary(d, userId) {
+      return d.userId == userId &&
+        d.email is string && d.email.size() <= 160 &&
+        d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60 &&
+        d.accountStatus in ['ACTIVE', 'SUSPENDED', 'BANNED'] &&
+        (!('banReason' in d) || (d.banReason is string && d.banReason.size() <= 300)) &&
+        (!('suspendedUntil' in d) || d.suspendedUntil == null || d.suspendedUntil is timestamp) &&
+        d.adminRole in ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'ANALYST', 'MEMBER'] &&
+        d.subscriptionStatus in ['FREE', 'ACTIVE', 'EXPIRED', 'CANCELLED'] &&
+        d.subscriptionPlan in ['NONE', 'MONTHLY', 'YEARLY'] &&
+        (!('hasUploadedMedia' in d) || d.hasUploadedMedia is bool) &&
+        !('age' in d) && !('heightCm' in d) && !('weightKg' in d) && !('gender' in d) &&
+        !('nutritionGoal' in d) && !('detailedGoal' in d) && !('activityLevel' in d) &&
+        !('dailyCalorieTarget' in d) && !('allergies' in d) && !('healthConditions' in d) &&
+        !('dietaryStyle' in d) && !('favoriteFoods' in d) && !('avoidedFoods' in d) && !('preferredCuisines' in d) &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    // Health-free administrative summary for RBAC, account status, and billing correlation
+    match /adminUserSummaries/{userId} {
+      allow get: if isOwner(userId) || isOperationalAdmin() || isAnalyst();
+      allow list: if isOperationalAdmin() || isAnalyst();
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().accountStatus == 'ACTIVE' &&
+        incoming().adminRole == 'MEMBER' &&
+        incoming().subscriptionStatus == 'FREE' &&
+        incoming().subscriptionPlan == 'NONE' &&
+        incoming().keys().hasAll(['userId', 'email', 'displayName', 'accountStatus', 'adminRole', 'subscriptionStatus', 'subscriptionPlan', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'displayName', 'accountStatus', 'adminRole', 'subscriptionStatus', 'subscriptionPlan', 'hasUploadedMedia', 'createdAt', 'updatedAt']) &&
+        isValidAdminUserSummary(incoming(), userId);
+
+      allow update: if (
+        isOwner(userId) && isValidId(userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().accountStatus == existing().accountStatus &&
+        incoming().adminRole == existing().adminRole &&
+        incoming().subscriptionStatus == existing().subscriptionStatus &&
+        incoming().subscriptionPlan == existing().subscriptionPlan &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'hasUploadedMedia', 'updatedAt']) &&
+        isValidAdminUserSummary(incoming(), userId)
+      ) || (
+        isOperationalAdmin() && isValidId(userId) &&
+        existing().email != 'mohammad1212445@gmail.com' &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().email == existing().email &&
+        incoming().adminRole == existing().adminRole &&
+        incoming().subscriptionStatus == existing().subscriptionStatus &&
+        incoming().subscriptionPlan == existing().subscriptionPlan &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'suspendedUntil', 'banReason', 'updatedAt']) &&
+        isValidAdminUserSummary(incoming(), userId)
+      );
+
+      allow delete: if false;
+    }
+
+    match /users/{userId} {
+      // Strictly owner-only PII & health profile (NEVER readable or listable by ADMIN, ANALYST, MODERATOR, or SUPER_ADMIN clients)
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().userId == userId &&
+        incoming().subscriptionStatus == 'FREE' &&
+        incoming().subscriptionPlan == 'NONE' &&
+        incoming().keys().hasAll(['userId', 'email', 'displayName', 'nutritionGoal', 'activityLevel', 'dailyCalorieTarget', 'subscriptionStatus', 'subscriptionPlan', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'email', 'displayName', 'photoUrl', 'coverUrl', 'age', 'heightCm', 'weightKg',
+          'gender', 'nutritionGoal', 'detailedGoal', 'activityLevel', 'dailyCalorieTarget', 'dailyProteinTarget',
+          'dailyCarbsTarget', 'dailyFatTarget', 'dailyFiberTargetG', 'dailyWaterTargetCups', 'allergies', 'healthConditions',
+          'favoriteFoods', 'avoidedFoods', 'preferredCuisines', 'dietaryStyle',
+          'notificationsEnabled', 'waterRemindersEnabled', 'mealRemindersEnabled', 'allowHealthDataInAi',
+          'onboardingCompleted', 'onboardingStatus', 'subscriptionStatus', 'subscriptionPlan', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserCore(incoming()) &&
+        isValidUserLists(incoming());
+
+      allow update: if request.auth != null && request.auth.uid == userId &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.subscriptionStatus == resource.data.subscriptionStatus &&
+        request.resource.data.subscriptionPlan == resource.data.subscriptionPlan &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'email', 'displayName', 'photoUrl', 'coverUrl', 'age', 'heightCm', 'weightKg',
+          'gender', 'nutritionGoal', 'detailedGoal', 'activityLevel', 'dailyCalorieTarget', 'dailyProteinTarget',
+          'dailyCarbsTarget', 'dailyFatTarget', 'dailyFiberTargetG', 'dailyWaterTargetCups', 'allergies', 'healthConditions',
+          'favoriteFoods', 'avoidedFoods', 'preferredCuisines', 'dietaryStyle',
+          'notificationsEnabled', 'waterRemindersEnabled', 'mealRemindersEnabled', 'allowHealthDataInAi',
+          'onboardingCompleted', 'onboardingStatus', 'updatedAt'
+        ]) &&
+        isValidUpdatedUserCore(request.resource.data, resource.data) &&
+        isValidUpdatedUserLists(request.resource.data, resource.data);
+
+      // Account deletion is orchestrated exclusively by the server Admin SDK (/api/account/delete)
+      // to guarantee full cascading cleanup and legal retention of payment transactions.
+      allow delete: if false;
+
+      match /meals/{mealId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(mealId) &&
+          incoming().keys().hasAll(['userId', 'dateKey', 'mealType', 'title', 'servingSize', 'calories', 'proteinG', 'carbsG', 'fatG', 'source', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'dateKey', 'mealType', 'title', 'servingSize', 'calories', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'source', 'confidencePercent', 'ingredients', 'allergenWarnings', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidMeal(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(mealId) &&
+          isValidMeal(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'mealType', 'title', 'servingSize', 'calories', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /dailyLogs/{dateKey} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(dateKey) &&
+          incoming().keys().hasAll(['userId', 'dateKey', 'waterCups', 'activeMinutes', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'dateKey', 'waterCups', 'activeMinutes', 'weightKg', 'createdAt', 'updatedAt']) &&
+          isValidDailyLog(incoming(), userId, dateKey);
+        allow update: if isOwner(userId) && isValidId(dateKey) &&
+          isValidDailyLog(incoming(), userId, dateKey) &&
+          incoming().userId == existing().userId &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['waterCups', 'activeMinutes', 'weightKg', 'updatedAt']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /savedRecipes/{recipeId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(recipeId) &&
+          request.resource.data.keys().hasAll(['userId', 'title', 'calories', 'ingredients', 'steps', 'createdAt', 'updatedAt']) &&
+          request.resource.data.keys().hasOnly(['userId', 'title', 'cuisine', 'calories', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'prepMinutes', 'ingredients', 'steps', 'tags', 'source', 'createdAt', 'updatedAt']) &&
+          isValidSavedRecipe(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(recipeId) &&
+          isValidSavedRecipe(request.resource.data, userId) &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'cuisine', 'calories', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'prepMinutes', 'ingredients', 'steps', 'tags', 'updatedAt']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /shifoMessages/{messageId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(messageId) &&
+          incoming().keys().hasAll(['userId', 'role', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'role', 'text', 'createdAt']) &&
+          isValidShifoMessage(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get, list: if isOwner(userId);
+        // Owner may log local reminders; operational admins may deliver verified SYSTEM broadcasts
+        allow create: if (isOwner(userId) && isValidId(notificationId) &&
+          incoming().type in ['WATER', 'MEAL', 'SYSTEM'] &&
+          incoming().readFlag == false &&
+          incoming().keys().hasAll(['userId', 'type', 'title', 'body', 'readFlag', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'type', 'title', 'body', 'readFlag', 'createdAt']) &&
+          isValidNotification(incoming(), userId)) ||
+          (isOperationalAdmin() && isValidId(notificationId) &&
+            incoming().type == 'SYSTEM' &&
+            incoming().readFlag == false &&
+            incoming().actorId == request.auth.uid &&
+            incoming().keys().hasAll(['userId', 'type', 'title', 'body', 'readFlag', 'actorId', 'createdAt']) &&
+            incoming().keys().hasOnly(['userId', 'type', 'title', 'body', 'readFlag', 'actorId', 'createdAt']) &&
+            isValidNotification(incoming(), userId));
+        allow update: if isOwner(userId) && isValidId(notificationId) &&
+          isValidNotification(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['readFlag']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /blockedUsers/{blockedId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(blockedId) &&
+          incoming().keys().hasAll(['userId', 'blockedUserId', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'blockedUserId', 'createdAt']) &&
+          incoming().userId == userId &&
+          incoming().blockedUserId == blockedId &&
+          blockedId != userId &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    match /publicProfiles/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().userId == userId &&
+        incoming().subscriptionTier == 'FREE' &&
+        incoming().keys().hasAll(['userId', 'displayName', 'subscriptionTier', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'bio', 'avatarUrl', 'coverUrl', 'subscriptionTier', 'createdAt', 'updatedAt']) &&
+        isValidPublicProfile(incoming());
+      allow update: if isSignedIn() && isValidPublicProfile(incoming()) && (
+        (isAdmin() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt) ||
+        (isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().subscriptionTier == existing().subscriptionTier &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'avatarUrl', 'coverUrl', 'updatedAt']))
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /communityPosts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (existing().hidden == false || existing().authorId == request.auth.uid || isModerator());
+      allow list: if isSignedIn() && (resource.data.hidden == false || resource.data.authorId == request.auth.uid || isModerator());
+      allow create: if isSignedIn() && isValidId(postId) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().commentsCount == 0 &&
+        (!('repostsCount' in incoming()) || incoming().repostsCount == 0) &&
+        incoming().hidden == false &&
+        incoming().keys().hasAll(['authorId', 'authorName', 'content', 'likesCount', 'commentsCount', 'hidden', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'authorId', 'authorName', 'authorAvatarUrl', 'content', 'imageUrl', 'mealCalories', 'tags',
+          'likesCount', 'commentsCount', 'repostsCount', 'repostOfPostId', 'repostOriginalAuthorId', 'repostOriginalAuthorName',
+          'hidden', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidCommunityPost(incoming());
+
+      allow update: if isSignedIn() && isValidId(postId) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt && (
+          // Moderator hide/restore moderation ONLY (cannot tamper with post content or counters)
+          (isModerator() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['hidden', 'updatedAt'])) ||
+          // Author edits post body/metadata only (cannot touch counters or hidden flag)
+          (existing().authorId == request.auth.uid &&
+            incoming().likesCount == existing().likesCount &&
+            incoming().commentsCount == existing().commentsCount &&
+            (!('repostsCount' in incoming()) || ('repostsCount' in existing() && incoming().repostsCount == existing().repostsCount)) &&
+            incoming().hidden == existing().hidden &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'authorAvatarUrl', 'content', 'imageUrl', 'mealCalories', 'tags', 'updatedAt'])) ||
+          // Atomic like (+1) paired with reaction doc creation
+          (existing().hidden == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            incoming().likesCount == existing().likesCount + 1 &&
+            !exists(/databases/$(database)/documents/communityPosts/$(postId)/reactions/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/communityPosts/$(postId)/reactions/$(request.auth.uid))) ||
+          // Atomic unlike (-1) paired with reaction doc deletion
+          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            incoming().likesCount >= 0 &&
+            incoming().likesCount == existing().likesCount - 1 &&
+            exists(/databases/$(database)/documents/communityPosts/$(postId)/reactions/$(request.auth.uid)) &&
+            !existsAfter(/databases/$(database)/documents/communityPosts/$(postId)/reactions/$(request.auth.uid))) ||
+          // Atomic comment counter (+1) strictly paired with new comment creation in same batch
+          (existing().hidden == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'lastCommentId', 'updatedAt']) &&
+            incoming().commentsCount == existing().commentsCount + 1 &&
+            'lastCommentId' in incoming() && isValidId(incoming().lastCommentId) &&
+            !exists(/databases/$(database)/documents/communityPosts/$(postId)/comments/$(incoming().lastCommentId)) &&
+            existsAfter(/databases/$(database)/documents/communityPosts/$(postId)/comments/$(incoming().lastCommentId)) &&
+            getAfter(/databases/$(database)/documents/communityPosts/$(postId)/comments/$(incoming().lastCommentId)).data.authorId == request.auth.uid) ||
+          // Atomic repost counter (+1) strictly paired with repost marker creation in same batch
+          (existing().hidden == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['repostsCount', 'lastRepostId', 'updatedAt']) &&
+            incoming().repostsCount == (('repostsCount' in existing() ? existing().repostsCount : 0) + 1) &&
+            'lastRepostId' in incoming() && incoming().lastRepostId == request.auth.uid &&
+            !exists(/databases/$(database)/documents/communityPosts/$(postId)/reposts/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/communityPosts/$(postId)/reposts/$(request.auth.uid)))
+        ) && isValidCommunityPost(incoming());
+
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
+
+      match /reactions/{userId} {
+        allow get, list: if isSignedIn();
+        allow create: if isOwner(userId) && isValidId(postId) &&
+          exists(/databases/$(database)/documents/communityPosts/$(postId)) &&
+          get(/databases/$(database)/documents/communityPosts/$(postId)).data.hidden == false &&
+          incoming().keys().hasAll(['userId', 'type', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'type', 'createdAt']) &&
+          incoming().userId == userId &&
+          incoming().type == 'LIKE' &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          getAfter(/databases/$(database)/documents/communityPosts/$(postId)).data.likesCount ==
+            get(/databases/$(database)/documents/communityPosts/$(postId)).data.likesCount + 1;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(postId) &&
+          getAfter(/databases/$(database)/documents/communityPosts/$(postId)).data.likesCount ==
+            get(/databases/$(database)/documents/communityPosts/$(postId)).data.likesCount - 1;
+      }
+
+      match /reposts/{userId} {
+        allow get, list: if isSignedIn();
+        allow create: if isOwner(userId) && isValidId(postId) &&
+          exists(/databases/$(database)/documents/communityPosts/$(postId)) &&
+          get(/databases/$(database)/documents/communityPosts/$(postId)).data.hidden == false &&
+          incoming().keys().hasAll(['userId', 'repostId', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'repostId', 'createdAt']) &&
+          incoming().userId == userId &&
+          isValidId(incoming().repostId) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          getAfter(/databases/$(database)/documents/communityPosts/$(postId)).data.repostsCount ==
+            (('repostsCount' in get(/databases/$(database)/documents/communityPosts/$(postId)).data ? get(/databases/$(database)/documents/communityPosts/$(postId)).data.repostsCount : 0) + 1);
+        allow update, delete: if false;
+      }
+
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() && isValidId(postId) && isValidId(commentId) &&
+          exists(/databases/$(database)/documents/communityPosts/$(postId)) &&
+          get(/databases/$(database)/documents/communityPosts/$(postId)).data.hidden == false &&
+          incoming().authorId == request.auth.uid &&
+          incoming().hidden == false &&
+          (!('parentCommentId' in incoming()) ||
+            exists(/databases/$(database)/documents/communityPosts/$(postId)/comments/$(incoming().parentCommentId))) &&
+          incoming().keys().hasAll(['postId', 'authorId', 'authorName', 'text', 'hidden', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['postId', 'authorId', 'authorName', 'authorAvatarUrl', 'parentCommentId', 'text', 'hidden', 'createdAt', 'updatedAt']) &&
+          isValidComment(incoming(), postId) &&
+          getAfter(/databases/$(database)/documents/communityPosts/$(postId)).data.commentsCount ==
+            get(/databases/$(database)/documents/communityPosts/$(postId)).data.commentsCount + 1;
+        allow update: if isSignedIn() && isValidId(postId) && isValidId(commentId) &&
+          isValidComment(incoming(), postId) &&
+          incoming().authorId == existing().authorId &&
+          incoming().postId == existing().postId &&
+          incoming().createdAt == existing().createdAt && (
+            (isModerator() &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['hidden', 'updatedAt'])) ||
+            (existing().authorId == request.auth.uid &&
+              incoming().hidden == existing().hidden &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt']))
+          );
+        allow delete: if isAdmin() || (isSignedIn() && isValidId(postId) && isValidId(commentId) &&
+          get(/databases/$(database)/documents/communityPosts/$(postId)).data.authorId == request.auth.uid);
+      }
+    }
+
+    match /follows/{followId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(followId) &&
+        incoming().keys().hasAll(['followerId', 'targetId', 'createdAt']) &&
+        incoming().keys().hasOnly(['followerId', 'targetId', 'createdAt']) &&
+        incoming().followerId == request.auth.uid &&
+        isValidId(incoming().targetId) &&
+        incoming().targetId != request.auth.uid &&
+        followId == (request.auth.uid + '_' + incoming().targetId) &&
+        exists(/databases/$(database)/documents/publicProfiles/$(incoming().targetId)) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(followId) && existing().followerId == request.auth.uid;
+    }
+
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterId == request.auth.uid || isModerator());
+      allow list: if isModerator();
+      allow create: if isSignedIn() && isValidId(reportId) &&
+        incoming().status == 'OPEN' &&
+        incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'postId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+        isValidReport(incoming()) &&
+        reportTargetExists(incoming());
+      allow update: if isModerator() && isValidId(reportId) &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().status in ['OPEN', 'RESOLVED', 'DISMISSED'] &&
+        (!('reviewedBy' in incoming()) || incoming().reviewedBy == request.auth.uid) &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'updatedAt']);
+      allow delete: if isOperationalAdmin();
+    }
+
+    // Server Admin SDK ONLY writes billing/financial records; client access is strictly read-only
+    match /subscriptions/{userId} {
+      allow get: if isOwner(userId) || isOperationalAdmin() || isAnalyst();
+      allow list: if isOperationalAdmin() || isAnalyst();
+      allow write: if false;
+    }
+
+    match /paymentTransactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (existing().userId == request.auth.uid || isOperationalAdmin() || isAnalyst());
+      allow list: if isOperationalAdmin() || isAnalyst() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow get, list: if isAnyAdminRole();
+      allow create: if isModerator() && isValidId(logId) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().action is string && incoming().action.size() >= 1 && incoming().action.size() <= 80 &&
+        incoming().targetType is string && incoming().targetType.size() >= 1 && incoming().targetType.size() <= 40 &&
+        incoming().targetId is string && incoming().targetId.size() >= 1 && incoming().targetId.size() <= 128 &&
+        incoming().details is string && incoming().details.size() <= 500 &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update, delete: if false;
+    }
+
+    match /appSettings/{settingId} {
+      allow get, list: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /recipes/{recipeId}/reviews/{userId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isOwner(userId) && isValidId(recipeId) &&
+        incoming().keys().hasAll(['userId', 'recipeId', 'authorName', 'rating', 'comment', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'recipeId', 'authorName', 'rating', 'comment', 'createdAt', 'updatedAt']) &&
+        incoming().userId == userId &&
+        incoming().recipeId == recipeId &&
+        incoming().authorName is string && incoming().authorName.size() >= 1 && incoming().authorName.size() <= 60 &&
+        incoming().rating is int && incoming().rating >= 1 && incoming().rating <= 5 &&
+        incoming().comment is string && incoming().comment.size() <= 500 &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Free AI Scanner 24h cooldown enforcement (server Admin SDK + fallback client reserve with request.time)
+    match /scannerUsage/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'lastUsedAt', 'pendingScanToken', 'refunded', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'lastUsedAt', 'nextAllowedAt', 'pendingScanToken', 'refunded', 'updatedAt']) &&
+        incoming().userId == userId &&
+        incoming().lastUsedAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (!('nextAllowedAt' in incoming()) || incoming().nextAllowedAt == request.time + duration.value(24, 'h')) &&
+        incoming().pendingScanToken is string && incoming().pendingScanToken.size() >= 8 && incoming().pendingScanToken.size() <= 80 &&
+        incoming().refunded == false;
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        existing().userId == userId &&
+        incoming().userId == userId &&
+        incoming().updatedAt == request.time &&
+        incoming().keys().hasAll(['userId', 'lastUsedAt', 'pendingScanToken', 'refunded', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'lastUsedAt', 'lastRefundedAt', 'nextAllowedAt', 'pendingScanToken', 'refunded', 'updatedAt']) && (
+          // Reserve next scan only after 24h cooldown, a prior single-shot refund, OR active server-verified subscription
+          (incoming().lastUsedAt == request.time &&
+            (!('nextAllowedAt' in incoming()) || incoming().nextAllowedAt == request.time + duration.value(24, 'h')) &&
+            incoming().refunded == false &&
+            incoming().pendingScanToken is string && incoming().pendingScanToken.size() >= 8 && incoming().pendingScanToken.size() <= 80 &&
+            incoming().get('lastRefundedAt', null) == existing().get('lastRefundedAt', null) &&
+            (request.time >= existing().lastUsedAt + duration.value(24, 'h') ||
+              existing().refunded == true ||
+              (exists(/databases/$(database)/documents/subscriptions/$(userId)) &&
+                get(/databases/$(database)/documents/subscriptions/$(userId)).data.status == 'ACTIVE' &&
+                get(/databases/$(database)/documents/subscriptions/$(userId)).data.expiresAt > request.time))) ||
+          // Single-shot refund within 3 minutes (max once per hour via client fallback) if AI analysis failed before producing a result
+          (existing().refunded == false &&
+            incoming().refunded == true &&
+            incoming().lastUsedAt == existing().lastUsedAt &&
+            incoming().pendingScanToken == existing().pendingScanToken &&
+            incoming().lastRefundedAt == request.time &&
+            request.time <= existing().lastUsedAt + duration.value(3, 'm') &&
+            existing().get('lastRefundedAt', timestamp.date(2020, 1, 1)) + duration.value(1, 'h') <= request.time)
+        );
+      allow delete: if isAdmin();
+    }
+
+    // --- ADMIN CENTER TELEMETRY, REFUNDS, BROADCASTS & LOCKS ---
+
+    match /aiUsageLogs/{logId} {
+      allow get, list: if isOperationalAdmin() || isAnalyst() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(logId) &&
+        incoming().keys().hasAll(['userId', 'feature', 'model', 'estimatedTokens', 'estimatedCostUsd', 'latencyMs', 'success', 'isPremium', 'source', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'feature', 'model', 'estimatedTokens', 'estimatedCostUsd', 'latencyMs', 'success', 'isPremium', 'errorCode', 'source', 'createdAt']) &&
+        incoming().userId == request.auth.uid &&
+        incoming().feature in ['SHIFO', 'SCANNER_FOOD', 'SCANNER_LABEL', 'SCANNER_INGREDIENTS', 'INGREDIENT_RECIPES', 'FAVORITES'] &&
+        incoming().model is string && incoming().model.size() >= 1 && incoming().model.size() <= 80 &&
+        incoming().estimatedTokens is int && incoming().estimatedTokens >= 0 && incoming().estimatedTokens <= 200000 &&
+        incoming().estimatedCostUsd is number && incoming().estimatedCostUsd >= 0 && incoming().estimatedCostUsd <= 50 &&
+        incoming().latencyMs is int && incoming().latencyMs >= 0 && incoming().latencyMs <= 300000 &&
+        incoming().success is bool &&
+        incoming().isPremium is bool &&
+        (!('errorCode' in incoming()) || (incoming().errorCode is string && incoming().errorCode.size() <= 160)) &&
+        incoming().source in ['ANDROID', 'BACKEND'] &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update, delete: if false;
+    }
+
+    match /apiErrorLogs/{logId} {
+      allow get, list: if isOperationalAdmin() || isAnalyst();
+      allow create: if isSignedIn() && isValidId(logId) &&
+        incoming().keys().hasAll(['userId', 'endpoint', 'statusCode', 'errorCode', 'source', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'endpoint', 'statusCode', 'errorCode', 'source', 'createdAt']) &&
+        incoming().userId == request.auth.uid &&
+        incoming().endpoint is string && incoming().endpoint.size() >= 1 && incoming().endpoint.size() <= 120 &&
+        incoming().statusCode is int && incoming().statusCode >= 100 && incoming().statusCode <= 599 &&
+        incoming().errorCode is string && incoming().errorCode.size() >= 1 && incoming().errorCode.size() <= 160 &&
+        incoming().source in ['ANDROID', 'BACKEND'] &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update, delete: if false;
+    }
+
+    match /systemEvents/{eventId} {
+      allow get, list: if isOperationalAdmin() || isAnalyst();
+      allow create: if isOperationalAdmin() && isValidId(eventId) &&
+        incoming().keys().hasAll(['actorId', 'eventType', 'severity', 'message', 'createdAt']) &&
+        incoming().keys().hasOnly(['actorId', 'eventType', 'severity', 'message', 'createdAt']) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().eventType is string && incoming().eventType.size() >= 1 && incoming().eventType.size() <= 64 &&
+        incoming().severity in ['INFO', 'WARN', 'ERROR'] &&
+        incoming().message is string && incoming().message.size() >= 1 && incoming().message.size() <= 400 &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update, delete: if false;
+    }
+
+    match /refundRequests/{reqId} {
+      allow get: if isSignedIn() && isValidId(reqId) && (existing().userId == request.auth.uid || isOperationalAdmin() || isAnalyst());
+      allow list: if isOperationalAdmin() || isAnalyst() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(reqId) &&
+        incoming().keys().hasAll(['userId', 'transactionId', 'amountJod', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'transactionId', 'amountJod', 'reason', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+        incoming().userId == request.auth.uid &&
+        isValidId(incoming().transactionId) &&
+        exists(/databases/$(database)/documents/paymentTransactions/$(incoming().transactionId)) &&
+        get(/databases/$(database)/documents/paymentTransactions/$(incoming().transactionId)).data.userId == request.auth.uid &&
+        incoming().amountJod is number && incoming().amountJod > 0 && incoming().amountJod <= 500 &&
+        incoming().reason is string && incoming().reason.size() >= 3 && incoming().reason.size() <= 400 &&
+        incoming().status == 'PENDING' &&
+        (!('adminNote' in incoming()) || incoming().adminNote == '') &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      // Client operational admins may REJECT pending refund requests only; APPROVED refunds require server-verified PayTabs refund API execution
+      allow update: if isOperationalAdmin() && isValidId(reqId) &&
+        existing().status == 'PENDING' &&
+        incoming().userId == existing().userId &&
+        incoming().transactionId == existing().transactionId &&
+        incoming().amountJod == existing().amountJod &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().status == 'REJECTED' &&
+        incoming().reviewedBy == request.auth.uid &&
+        (!('adminNote' in incoming()) || (incoming().adminNote is string && incoming().adminNote.size() <= 400)) &&
+        incoming().reviewedAt is timestamp && incoming().reviewedAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'reviewedAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /globalBroadcasts/{broadcastId} {
+      allow get, list: if isSignedIn();
+      allow create: if isOperationalAdmin() && isValidId(broadcastId) &&
+        incoming().keys().hasAll(['createdBy', 'titleAr', 'titleEn', 'messageAr', 'messageEn', 'createdAt']) &&
+        incoming().keys().hasOnly(['createdBy', 'titleAr', 'titleEn', 'messageAr', 'messageEn', 'createdAt']) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().titleAr is string && incoming().titleAr.size() >= 1 && incoming().titleAr.size() <= 120 &&
+        incoming().titleEn is string && incoming().titleEn.size() >= 1 && incoming().titleEn.size() <= 120 &&
+        incoming().messageAr is string && incoming().messageAr.size() >= 1 && incoming().messageAr.size() <= 500 &&
+        incoming().messageEn is string && incoming().messageEn.size() >= 1 && incoming().messageEn.size() <= 500 &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update, delete: if false;
+    }
+
+    function isValidGlobalCuisine(d, cuisineId) {
+      return d.id == cuisineId &&
+        d.nameAr is string && d.nameAr.size() >= 1 && d.nameAr.size() <= 80 &&
+        d.nameEn is string && d.nameEn.size() >= 1 && d.nameEn.size() <= 80 &&
+        (!('nativeName' in d) || (d.nativeName is string && d.nativeName.size() <= 80)) &&
+        d.countryCode is string && d.countryCode.size() >= 2 && d.countryCode.size() <= 8 &&
+        (!('flagEmoji' in d) || (d.flagEmoji is string && d.flagEmoji.size() <= 16)) &&
+        d.region in ['ARAB', 'ASIAN', 'EUROPEAN', 'AMERICAS', 'AFRICAN', 'OCEANIA', 'OTHER'] &&
+        (!('overviewAr' in d) || (d.overviewAr is string && d.overviewAr.size() <= 600)) &&
+        (!('overviewEn' in d) || (d.overviewEn is string && d.overviewEn.size() <= 600)) &&
+        (!('cultureAr' in d) || (d.cultureAr is string && d.cultureAr.size() <= 600)) &&
+        (!('cultureEn' in d) || (d.cultureEn is string && d.cultureEn.size() <= 600)) &&
+        (!('signatureStaplesAr' in d) || isBoundedList15(d.signatureStaplesAr, '^[\\s\\S]{1,80}$')) &&
+        (!('signatureStaplesEn' in d) || isBoundedList15(d.signatureStaplesEn, '^[\\s\\S]{1,80}$')) &&
+        (!('popularityRank' in d) || (d.popularityRank is int && d.popularityRank >= 0 && d.popularityRank <= 10000)) &&
+        d.updatedBy is string && d.updatedBy == request.auth.uid &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidGlobalRecipe(d, recipeId) {
+      return d.id == recipeId &&
+        d.titleAr is string && d.titleAr.size() >= 1 && d.titleAr.size() <= 140 &&
+        d.titleEn is string && d.titleEn.size() >= 1 && d.titleEn.size() <= 140 &&
+        (!('nativeName' in d) || (d.nativeName is string && d.nativeName.size() <= 140)) &&
+        d.cuisineId is string && d.cuisineId.size() >= 1 && d.cuisineId.size() <= 80 &&
+        d.cuisineAr is string && d.cuisineAr.size() >= 1 && d.cuisineAr.size() <= 80 &&
+        d.cuisineEn is string && d.cuisineEn.size() >= 1 && d.cuisineEn.size() <= 80 &&
+        d.worldRegion in ['ARAB', 'ASIAN', 'EUROPEAN', 'AMERICAS', 'AFRICAN', 'OCEANIA', 'OTHER'] &&
+        (!('countryCode' in d) || (d.countryCode is string && d.countryCode.size() <= 8)) &&
+        d.category in ['ALL', 'BREAKFAST', 'LUNCH', 'DINNER', 'DESSERTS', 'DRINKS', 'SNACKS'] &&
+        d.calories is int && d.calories >= 0 && d.calories <= 4000 &&
+        d.proteinG is number && d.proteinG >= 0 && d.proteinG <= 300 &&
+        d.carbsG is number && d.carbsG >= 0 && d.carbsG <= 500 &&
+        d.fatG is number && d.fatG >= 0 && d.fatG <= 200 &&
+        (!('fiberG' in d) || (d.fiberG is number && d.fiberG >= 0 && d.fiberG <= 150)) &&
+        d.prepMinutes is int && d.prepMinutes >= 0 && d.prepMinutes <= 600 &&
+        (!('cookMinutes' in d) || (d.cookMinutes is int && d.cookMinutes >= 0 && d.cookMinutes <= 600)) &&
+        (!('servings' in d) || (d.servings is int && d.servings >= 1 && d.servings <= 24)) &&
+        isBoundedList40(d.ingredientsAr, '^[\\s\\S]{1,140}$') &&
+        isBoundedList40(d.ingredientsEn, '^[\\s\\S]{1,140}$') &&
+        isBoundedList30(d.stepsAr, '^[\\s\\S]{1,400}$') &&
+        isBoundedList30(d.stepsEn, '^[\\s\\S]{1,400}$') &&
+        (!('allergens' in d) || isBoundedList20(d.allergens, '^[\\s\\S]{1,60}$')) &&
+        (!('dietaryTags' in d) || isBoundedList15(d.dietaryTags, '^[\\s\\S]{1,40}$')) &&
+        (!('cookingMethods' in d) || isBoundedList10(d.cookingMethods, '^[\\s\\S]{1,40}$')) &&
+        (!('toolsAr' in d) || isBoundedList15(d.toolsAr, '^[\\s\\S]{1,80}$')) &&
+        (!('toolsEn' in d) || isBoundedList15(d.toolsEn, '^[\\s\\S]{1,80}$')) &&
+        (!('reliabilityGrade' in d) || d.reliabilityGrade in ['VERIFIED', 'CALCULATED', 'ESTIMATED']) &&
+        (!('verificationStatus' in d) || d.verificationStatus in ['REVIEWED', 'AI_SUGGESTED']) &&
+        (!('recipeSource' in d) || (d.recipeSource is string && d.recipeSource.size() <= 160)) &&
+        (!('nutritionSource' in d) || (d.nutritionSource is string && d.nutritionSource.size() <= 160)) &&
+        d.updatedBy is string && d.updatedBy == request.auth.uid &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    // Global World Cuisines & Recipes Library (signed-in read, operational-admin governed writes)
+    match /globalCuisines/{cuisineId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isOperationalAdmin() && isValidId(cuisineId) && isValidGlobalCuisine(incoming(), cuisineId);
+      allow delete: if isOperationalAdmin() && isValidId(cuisineId);
+    }
+
+    match /globalRecipes/{recipeId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isOperationalAdmin() && isValidId(recipeId) && isValidGlobalRecipe(incoming(), recipeId);
+      allow delete: if isOperationalAdmin() && isValidId(recipeId);
+    }
+
+    match /rateLimits/{bucketId} {
+      allow read, write: if false;
+    }
+
+    match /systemConfig/{docId} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,620 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user profile, health metrics, dietary preferences, and subscription state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "User email address" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "photoUrl": { "type": "string", "description": "Profile photo URL" },
+        "coverUrl": { "type": "string", "description": "Cover banner URL" },
+        "age": { "type": "integer", "description": "User age in years" },
+        "heightCm": { "type": "number", "description": "Height in centimeters" },
+        "weightKg": { "type": "number", "description": "Weight in kilograms" },
+        "gender": { "type": "string", "enum": ["MALE", "FEMALE", "UNSPECIFIED"] },
+        "nutritionGoal": { "type": "string", "enum": ["LOSE_WEIGHT", "MAINTAIN", "GAIN_MUSCLE", "EAT_HEALTHY"] },
+        "detailedGoal": { "type": "string" },
+        "activityLevel": { "type": "string", "enum": ["SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", "ATHLETE"] },
+        "dailyCalorieTarget": { "type": "integer" },
+        "dailyProteinTarget": { "type": "integer" },
+        "dailyCarbsTarget": { "type": "integer" },
+        "dailyFatTarget": { "type": "integer" },
+        "dailyFiberTargetG": { "type": "integer" },
+        "dailyWaterTargetCups": { "type": "integer" },
+        "allergies": { "type": "array" },
+        "healthConditions": { "type": "array" },
+        "favoriteFoods": { "type": "array" },
+        "avoidedFoods": { "type": "array" },
+        "preferredCuisines": { "type": "array" },
+        "dietaryStyle": { "type": "string" },
+        "notificationsEnabled": { "type": "boolean" },
+        "waterRemindersEnabled": { "type": "boolean" },
+        "mealRemindersEnabled": { "type": "boolean" },
+        "allowHealthDataInAi": { "type": "boolean" },
+        "onboardingCompleted": { "type": "boolean" },
+        "onboardingStatus": { "type": "string", "enum": ["not_started", "in_progress", "completed"] },
+        "subscriptionStatus": { "type": "string", "enum": ["FREE", "ACTIVE", "EXPIRED", "CANCELLED"] },
+        "subscriptionPlan": { "type": "string", "enum": ["NONE", "MONTHLY", "YEARLY"] },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "BANNED"] },
+        "suspendedUntil": { "type": "string", "format": "date-time" },
+        "banReason": { "type": "string" },
+        "adminRole": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "MODERATOR", "ANALYST", "MEMBER"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "email", "displayName", "nutritionGoal", "activityLevel", "dailyCalorieTarget", "subscriptionStatus", "subscriptionPlan", "createdAt", "updatedAt"]
+    },
+    "AdminUserSummary": {
+      "title": "AdminUserSummary",
+      "description": "Health-free administrative user summary (no age, weight, height, allergies, or meal records).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "BANNED"] },
+        "suspendedUntil": { "type": "string", "format": "date-time" },
+        "banReason": { "type": "string" },
+        "adminRole": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "MODERATOR", "ANALYST", "MEMBER"] },
+        "subscriptionStatus": { "type": "string", "enum": ["FREE", "ACTIVE", "EXPIRED", "CANCELLED"] },
+        "subscriptionPlan": { "type": "string", "enum": ["NONE", "MONTHLY", "YEARLY"] },
+        "hasUploadedMedia": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "displayName", "accountStatus", "adminRole", "subscriptionStatus", "subscriptionPlan", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public non-PII community display profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "subscriptionTier": { "type": "string", "enum": ["FREE", "MONTHLY", "YEARLY"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "subscriptionTier", "createdAt", "updatedAt"]
+    },
+    "MealEntry": {
+      "title": "MealEntry",
+      "description": "Logged meal or scanned food item for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "mealType": { "type": "string", "enum": ["BREAKFAST", "LUNCH", "DINNER", "SNACK"] },
+        "title": { "type": "string" },
+        "servingSize": { "type": "string" },
+        "calories": { "type": "integer" },
+        "proteinG": { "type": "number" },
+        "carbsG": { "type": "number" },
+        "fatG": { "type": "number" },
+        "fiberG": { "type": "number" },
+        "source": { "type": "string", "enum": ["MANUAL", "SCANNER_FOOD", "SCANNER_LABEL", "SHIFO"] },
+        "confidencePercent": { "type": "integer" },
+        "ingredients": { "type": "array" },
+        "allergenWarnings": { "type": "array" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "mealType", "title", "servingSize", "calories", "proteinG", "carbsG", "fatG", "source", "createdAt", "updatedAt"]
+    },
+    "DailyLog": {
+      "title": "DailyLog",
+      "description": "Daily hydration and wellness metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "waterCups": { "type": "integer" },
+        "activeMinutes": { "type": "integer" },
+        "weightKg": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "waterCups", "activeMinutes", "createdAt", "updatedAt"]
+    },
+    "SavedRecipe": {
+      "title": "SavedRecipe",
+      "description": "User saved recipe for favorites analysis and quick logging.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "cuisine": { "type": "string" },
+        "calories": { "type": "integer" },
+        "proteinG": { "type": "number" },
+        "carbsG": { "type": "number" },
+        "fatG": { "type": "number" },
+        "fiberG": { "type": "number" },
+        "prepMinutes": { "type": "integer" },
+        "ingredients": { "type": "array" },
+        "steps": { "type": "array" },
+        "tags": { "type": "array" },
+        "source": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "calories", "ingredients", "steps", "createdAt", "updatedAt"]
+    },
+    "ShifoMessage": {
+      "title": "ShifoMessage",
+      "description": "Persisted chat turn with Shifo AI assistant.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "text", "createdAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app notification entry for reminders and interactions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "actorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "title", "body", "readFlag", "createdAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Community feed post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorAvatarUrl": { "type": "string" },
+        "content": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "mealCalories": { "type": "integer" },
+        "tags": { "type": "array" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "repostsCount": { "type": "integer" },
+        "repostOfPostId": { "type": "string" },
+        "repostOriginalAuthorId": { "type": "string" },
+        "repostOriginalAuthorName": { "type": "string" },
+        "hidden": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "content", "likesCount", "commentsCount", "hidden", "createdAt", "updatedAt"]
+    },
+    "PostReaction": {
+      "title": "PostReaction",
+      "description": "User like reaction on a community post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["LIKE"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "createdAt"]
+    },
+    "PostRepost": {
+      "title": "PostRepost",
+      "description": "User repost marker on a community post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "repostId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "repostId", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment or reply on a community post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorAvatarUrl": { "type": "string" },
+        "parentCommentId": { "type": "string" },
+        "text": { "type": "string" },
+        "hidden": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "authorId", "authorName", "text", "hidden", "createdAt", "updatedAt"]
+    },
+    "FollowEdge": {
+      "title": "FollowEdge",
+      "description": "Follow relationship between users.",
+      "type": "object",
+      "properties": {
+        "followerId": { "type": "string" },
+        "targetId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerId", "targetId", "createdAt"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "User block record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "blockedUserId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "blockedUserId", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "User-submitted report for community moderation.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["POST", "COMMENT", "USER"] },
+        "targetId": { "type": "string" },
+        "postId": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED", "DISMISSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetType", "targetId", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "SubscriptionRecord": {
+      "title": "SubscriptionRecord",
+      "description": "Server-verified PayTabs subscription record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "plan": { "type": "string", "enum": ["FREE", "MONTHLY", "YEARLY"] },
+        "status": { "type": "string", "enum": ["FREE", "ACTIVE", "EXPIRED", "CANCELLED"] },
+        "amountJod": { "type": "number" },
+        "transactionRef": { "type": "string" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "plan", "status", "amountJod", "updatedAt"]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "PayTabs payment verification ledger.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "plan": { "type": "string" },
+        "amountJod": { "type": "number" },
+        "currency": { "type": "string" },
+        "status": { "type": "string" },
+        "paytabsTranRef": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "plan", "amountJod", "currency", "status", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin moderation and operations audit log.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string" },
+        "action": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "action", "targetType", "targetId", "details", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global operational settings and feature flags.",
+      "type": "object",
+      "properties": {
+        "monthlyPriceJod": { "type": "number" },
+        "yearlyPriceJod": { "type": "number" },
+        "maintenanceMode": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["monthlyPriceJod", "yearlyPriceJod", "maintenanceMode", "updatedAt"]
+    },
+    "RecipeReview": {
+      "title": "RecipeReview",
+      "description": "User rating and comment on a discovery recipe.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "recipeId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "recipeId", "authorName", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "ScannerUsage": {
+      "title": "ScannerUsage",
+      "description": "Server-validated 24-hour free scanner quota tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "lastUsedAt": { "type": "string", "format": "date-time" },
+        "nextAllowedAt": { "type": "string", "format": "date-time" },
+        "pendingScanToken": { "type": "string" },
+        "refunded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "lastUsedAt", "nextAllowedAt", "pendingScanToken", "refunded", "updatedAt"]
+    },
+    "AiUsageLog": {
+      "title": "AiUsageLog",
+      "description": "AI feature usage telemetry for latency, estimated tokens, cost, and error rate monitoring.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "feature": { "type": "string", "enum": ["SHIFO", "SCANNER_FOOD", "SCANNER_LABEL", "SCANNER_INGREDIENTS", "INGREDIENT_RECIPES", "FAVORITES"] },
+        "model": { "type": "string" },
+        "estimatedTokens": { "type": "integer" },
+        "estimatedCostUsd": { "type": "number" },
+        "latencyMs": { "type": "integer" },
+        "success": { "type": "boolean" },
+        "isPremium": { "type": "boolean" },
+        "errorCode": { "type": "string" },
+        "source": { "type": "string", "enum": ["ANDROID", "BACKEND"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "feature", "model", "estimatedTokens", "estimatedCostUsd", "latencyMs", "success", "isPremium", "source", "createdAt"]
+    },
+    "ApiErrorLog": {
+      "title": "ApiErrorLog",
+      "description": "Backend and client API error diagnostics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "endpoint": { "type": "string" },
+        "statusCode": { "type": "integer" },
+        "errorCode": { "type": "string" },
+        "source": { "type": "string", "enum": ["ANDROID", "BACKEND"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "endpoint", "statusCode", "errorCode", "source", "createdAt"]
+    },
+    "SystemEvent": {
+      "title": "SystemEvent",
+      "description": "Operational security and platform lifecycle events.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string" },
+        "eventType": { "type": "string" },
+        "severity": { "type": "string", "enum": ["INFO", "WARN", "ERROR"] },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "eventType", "severity", "message", "createdAt"]
+    },
+    "RefundRequest": {
+      "title": "RefundRequest",
+      "description": "Subscriber refund request reviewed by operational admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "amountJod": { "type": "number" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "adminNote": { "type": "string" },
+        "reviewedBy": { "type": "string" },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "transactionId", "amountJod", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "GlobalBroadcast": {
+      "title": "GlobalBroadcast",
+      "description": "Admin system notification broadcast to users.",
+      "type": "object",
+      "properties": {
+        "createdBy": { "type": "string" },
+        "titleAr": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "messageAr": { "type": "string" },
+        "messageEn": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["createdBy", "titleAr", "titleEn", "messageAr", "messageEn", "createdAt"]
+    },
+    "GlobalCuisine": {
+      "title": "GlobalCuisine",
+      "description": "Structured world cuisine definition covering Arab, Asian, European, Americas, African, and Oceania traditions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nameAr": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "nativeName": { "type": "string" },
+        "countryCode": { "type": "string" },
+        "flagEmoji": { "type": "string" },
+        "region": { "type": "string", "enum": ["ARAB", "ASIAN", "EUROPEAN", "AMERICAS", "AFRICAN", "OCEANIA", "OTHER"] },
+        "overviewAr": { "type": "string" },
+        "overviewEn": { "type": "string" },
+        "cultureAr": { "type": "string" },
+        "cultureEn": { "type": "string" },
+        "signatureStaplesAr": { "type": "array" },
+        "signatureStaplesEn": { "type": "array" },
+        "popularityRank": { "type": "integer" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nameAr", "nameEn", "countryCode", "region", "updatedBy", "updatedAt"]
+    },
+    "GlobalRecipe": {
+      "title": "GlobalRecipe",
+      "description": "Global recipe catalog entry with cultural provenance, nutrition reliability grade, and allergy metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "titleAr": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "nativeName": { "type": "string" },
+        "cuisineId": { "type": "string" },
+        "cuisineAr": { "type": "string" },
+        "cuisineEn": { "type": "string" },
+        "worldRegion": { "type": "string", "enum": ["ARAB", "ASIAN", "EUROPEAN", "AMERICAS", "AFRICAN", "OCEANIA", "OTHER"] },
+        "countryCode": { "type": "string" },
+        "category": { "type": "string", "enum": ["ALL", "BREAKFAST", "LUNCH", "DINNER", "DESSERTS", "DRINKS", "SNACKS"] },
+        "calories": { "type": "integer" },
+        "proteinG": { "type": "number" },
+        "carbsG": { "type": "number" },
+        "fatG": { "type": "number" },
+        "fiberG": { "type": "number" },
+        "prepMinutes": { "type": "integer" },
+        "cookMinutes": { "type": "integer" },
+        "servings": { "type": "integer" },
+        "ingredientsAr": { "type": "array" },
+        "ingredientsEn": { "type": "array" },
+        "stepsAr": { "type": "array" },
+        "stepsEn": { "type": "array" },
+        "allergens": { "type": "array" },
+        "dietaryTags": { "type": "array" },
+        "cookingMethods": { "type": "array" },
+        "toolsAr": { "type": "array" },
+        "toolsEn": { "type": "array" },
+        "reliabilityGrade": { "type": "string", "enum": ["VERIFIED", "CALCULATED", "ESTIMATED"] },
+        "verificationStatus": { "type": "string", "enum": ["REVIEWED", "AI_SUGGESTED"] },
+        "recipeSource": { "type": "string" },
+        "nutritionSource": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titleAr", "titleEn", "cuisineId", "cuisineAr", "cuisineEn", "worldRegion", "category", "calories", "proteinG", "carbsG", "fatG", "prepMinutes", "ingredientsAr", "ingredientsEn", "stepsAr", "stepsEn", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Strictly owner-only private user health profile, targets, preferences, and subscription status."
+    },
+    "/adminUserSummaries/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUserSummary" },
+      "description": "Health-free administrative account status, role, and billing correlation summary."
+    },
+    "/users/{userId}/meals/{mealId}": {
+      "schema": { "$ref": "#/entities/MealEntry" },
+      "description": "User meal logs and scanner nutrition entries."
+    },
+    "/users/{userId}/dailyLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyLog" },
+      "description": "Daily water cups and activity tracking."
+    },
+    "/users/{userId}/savedRecipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/SavedRecipe" },
+      "description": "User saved recipes."
+    },
+    "/users/{userId}/shifoMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ShifoMessage" },
+      "description": "Shifo AI assistant conversation messages."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "User notifications."
+    },
+    "/users/{userId}/blockedUsers/{blockedId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Blocked user records."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public non-PII community user profile."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Cloud community feed posts."
+    },
+    "/communityPosts/{postId}/reactions/{userId}": {
+      "schema": { "$ref": "#/entities/PostReaction" },
+      "description": "Post like reactions keyed by userId."
+    },
+    "/communityPosts/{postId}/reposts/{userId}": {
+      "schema": { "$ref": "#/entities/PostRepost" },
+      "description": "Atomic repost records keyed by userId."
+    },
+    "/communityPosts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Comments and replies on community posts."
+    },
+    "/follows/{followId}": {
+      "schema": { "$ref": "#/entities/FollowEdge" },
+      "description": "Follow relationships keyed by followerId_targetId."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Content moderation reports."
+    },
+    "/subscriptions/{userId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRecord" },
+      "description": "Server-verified user subscriptions."
+    },
+    "/paymentTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/PaymentTransaction" },
+      "description": "Server-verified PayTabs transactions."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Admin moderation audit logs."
+    },
+    "/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Application pricing and global config."
+    },
+    "/recipes/{recipeId}/reviews/{userId}": {
+      "schema": { "$ref": "#/entities/RecipeReview" },
+      "description": "Ratings and reviews for discovery recipes."
+    },
+    "/scannerUsage/{userId}": {
+      "schema": { "$ref": "#/entities/ScannerUsage" },
+      "description": "24-hour free scanner cooldown tracking per user."
+    },
+    "/aiUsageLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AiUsageLog" },
+      "description": "AI pipeline usage, token, latency, and error metrics."
+    },
+    "/apiErrorLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ApiErrorLog" },
+      "description": "API and backend error logs."
+    },
+    "/systemEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/SystemEvent" },
+      "description": "Operational audit and platform events."
+    },
+    "/refundRequests/{reqId}": {
+      "schema": { "$ref": "#/entities/RefundRequest" },
+      "description": "Customer refund requests for PayTabs transactions."
+    },
+    "/globalBroadcasts/{broadcastId}": {
+      "schema": { "$ref": "#/entities/GlobalBroadcast" },
+      "description": "Admin-issued system broadcasts."
+    },
+    "/globalCuisines/{cuisineId}": {
+      "schema": { "$ref": "#/entities/GlobalCuisine" },
+      "description": "World cuisines metadata (signed-in read, admin-governed writes)."
+    },
+    "/globalRecipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/GlobalRecipe" },
+      "description": "Admin-curated & bulk-imported global recipes extending the discovery library."
+    }
+  }
+}

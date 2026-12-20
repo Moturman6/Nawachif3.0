@@ -1,0 +1,6 @@
+{
+  "name": "nawachif",
+  "description": "nawachif - Smart Nutrition, AI Food & Label Scanner, Shifo AI Assistant, Community & Wellness Tracker.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

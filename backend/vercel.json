@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "routes": [
+    { "src": "/api/paytabs/create", "dest": "/api/paytabs/create.ts" },
+    { "src": "/api/paytabs/callback", "dest": "/api/paytabs/callback.ts" },
+    { "src": "/api/paytabs/verify", "dest": "/api/paytabs/verify.ts" },
+    { "src": "/api/play/verify", "dest": "/api/play/verify.ts" },
+    { "src": "/api/upload", "dest": "/api/upload.ts" },
+    { "src": "/api/shifo", "dest": "/api/shifo.ts" },
+    { "src": "/api/scanner/quota", "dest": "/api/scanner/quota.ts" },
+    { "src": "/api/admin/set-claim", "dest": "/api/admin/set-claim.ts" },
+    { "src": "/api/admin/overview", "dest": "/api/admin/overview.ts" },
+    { "src": "/api/admin/actions", "dest": "/api/admin/actions.ts" },
+    { "src": "/api/account/delete", "dest": "/api/account/delete.ts" }
+  ]
+}
